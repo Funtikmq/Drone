@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import threading
+from datetime import datetime
+
+import numpy as np
 
 from audio_capture import MicCapture
 from interfaces import Communication
@@ -49,6 +52,7 @@ def main() -> None:
     print("2) Audio capture + filter (local, prints levels)")
     print("3) Audio capture + filter + motor test")
     print("4) Audio capture + filter + send to PC")
+    print("5) Audio capture only (record and save to WAV)")
     choice = input("Select: ").strip()
 
     if choice == "1":
@@ -74,6 +78,10 @@ def main() -> None:
         from communication import UdpCommunication
         print("Press Ctrl+C to stop.")
         run_until_ctrl_c(UdpCommunication())
+
+    elif choice == "5":
+        from audio_capture import run_record_test
+        run_record_test()
 
     else:
         print("Unknown option.")
