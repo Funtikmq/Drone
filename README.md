@@ -78,6 +78,10 @@ git push -u origin feature/noise-filter   # then open a PR into develop
 
 On the Pi:
 
+System config
+sudo apt install
+sudo apt install libportaudio2
+
 ```bash
 cd pi
 python3 -m venv .venv
