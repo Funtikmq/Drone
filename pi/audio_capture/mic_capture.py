@@ -30,7 +30,7 @@ class MicCapture(AudioCapture):
         try:
             self._queue.put_nowait(frame)
         except queue.Full:
-            print("[capture] queue full, dropping frame")
+            print("[capture] Que full")
 
     def start(self) -> None:
         self._stream = sd.InputStream(
