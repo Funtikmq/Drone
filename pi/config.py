@@ -10,6 +10,11 @@ SAMPLE_RATE = 48000
 CHANNELS = 1
 BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
 
+# Simulated capture (no microphone): loops a WAV file in real time
+USE_SIMULATED_CAPTURE = False
+SIM_WAV_PATH = "sample.wav"   # falls back to a 440 Hz sine if missing
+
 # Communication (Pi -> PC)
-DESKTOP_HOST = "192.168.1.100"   # PC IP address
+import os
+DESKTOP_HOST = os.environ.get("DESKTOP_HOST", "172.20.10.2")   
 DESKTOP_PORT = 5005

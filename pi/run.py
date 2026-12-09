@@ -3,20 +3,26 @@
 from __future__ import annotations
 
 import threading
-from datetime import datetime
 
-import numpy as np
-
-from audio_capture import MicCapture
-from interfaces import Communication
+import config
+from interfaces import AudioCapture, Communication
 from noise_filter import PassThroughFilter
+
+
+def make_capture() -> AudioCapture:
+    """Real microphone, or the simulated WAV source if config says so."""
+    if config.USE_SIMULATED_CAPTURE:
+        from audio_capture import SimulatedCapture
+        return SimulatedCapture()
+    from audio_capture import MicCapture
+    return MicCapture()
 
 
 def audio_pipeline(stop_event: threading.Event,
                    comm: Communication | None = None,
                    verbose: bool = True) -> None:
     """capture -> filter (-> communication if given), until stop_event is set."""
-    capture = MicCapture()
+    capture = make_capture()
     noise_filter = PassThroughFilter()
 
     capture.start()
@@ -53,6 +59,7 @@ def main() -> None:
     print("3) Audio capture + filter + motor test")
     print("4) Audio capture + filter + send to PC")
     print("5) Audio capture only (record and save to WAV)")
+    print("6) Simulated audio (WAV loop, no mic) + filter + send to PC")
     choice = input("Select: ").strip()
 
     if choice == "1":
@@ -82,6 +89,12 @@ def main() -> None:
     elif choice == "5":
         from audio_capture import run_record_test
         run_record_test()
+
+    elif choice == "6":
+        from communication import UdpCommunication
+        config.USE_SIMULATED_CAPTURE = True
+        print("Press Ctrl+C to stop.")
+        run_until_ctrl_c(UdpCommunication())
 
     else:
         print("Unknown option.")
