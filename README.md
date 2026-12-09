@@ -16,8 +16,9 @@ drone-audio/
 │   │   ├── __init__.py         # exports run_motor_test
 │   │   └── motor_test.py       # arm + throttle via MAVLink
 │   ├── audio_capture/          # microphone -> AudioFrame
-│   │   ├── __init__.py         # exports MicCapture
-│   │   └── mic_capture.py
+│   │   ├── __init__.py         # exports MicCapture, SimulatedCapture
+│   │   ├── mic_capture.py
+│   │   └── sim_capture.py      # WAV loop in real time (no mic needed)
 │   ├── noise_filter/           # AudioFrame -> FilteredFrame
 │   │   ├── __init__.py         # exports the filter used by run.py
 │   │   ├── passthrough.py      # placeholder filter (no change)
@@ -28,7 +29,7 @@ drone-audio/
 │   │   └── udp.py              # UDP sender
 │   └── requirements.txt
 └── desktop/                    # runs on the PC
-    ├── receiver.py             # receives frames, prints levels, saves WAV
+    ├── receiver.py             # receives frames, prints levels, plays live, saves WAV
     └── requirements.txt
 ```
 
@@ -98,5 +99,22 @@ python receiver.py --save out.wav
 
 Set `DESKTOP_HOST` in `pi/config.py` to the PC's IP address.
 List audio devices with `python -m sounddevice` and set `AUDIO_DEVICE` if needed.
+
+### Testing without a microphone
+
+`SimulatedCapture` (`pi/audio_capture/sim_capture.py`) loops a WAV file in real
+time, one frame every ~21 ms, and plugs in where `MicCapture` does.
+
+1. Put a WAV file at `pi/sample.wav` (or set `SIM_WAV_PATH` in `pi/config.py`).
+   If it is missing, a 440 Hz sine is used.
+2. On the PC: `python receiver.py --play --save out.wav` (`--play` plays live
+   through the speakers, `--save` is optional).
+3. On the Pi: `python run.py` and choose `6` (or set `USE_SIMULATED_CAPTURE = True`
+   so options 2-4 use the simulation too).
+
+On one machine, set `DESKTOP_HOST = "127.0.0.1"`.
+
+Automated tests, no hardware needed (from `pi/`):
+`python3 -m unittest discover -s tests -t .`
 
 **Remove the propellers before running the motor test.**
