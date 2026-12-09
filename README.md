@@ -112,7 +112,7 @@ time, one frame every ~21 ms, and plugs in where `MicCapture` does.
 3. On the Pi: `python run.py` and choose `6` (or set `USE_SIMULATED_CAPTURE = True`
    so options 2-4 use the simulation too).
 
-On one machine, set `DESKTOP_HOST = "127.0.0.1"`.
+On one machine, set `DESKTOP_HOST = "Desktop ip"`.
 
 Automated tests, no hardware needed (from `pi/`):
 `python3 -m unittest discover -s tests -t .`
