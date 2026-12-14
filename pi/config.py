@@ -12,6 +12,11 @@ BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
 NOTCH_FREQUENCY_HZ = 500.0  # Set to the measured dominant motor-noise frequency
 NOTCH_QUALITY_FACTOR = 30.0
 
+# Simulated capture (no microphone): loops a WAV file in real time
+USE_SIMULATED_CAPTURE = False
+SIM_WAV_PATH = "sample.wav"   # falls back to a 440 Hz sine if missing
+
 # Communication (Pi -> PC)
-DESKTOP_HOST = "192.168.1.55"   # PC IP address
+import os
+DESKTOP_HOST = os.environ.get("DESKTOP_HOST", "172.20.10.2")   
 DESKTOP_PORT = 5005
