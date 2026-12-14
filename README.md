@@ -22,6 +22,7 @@ drone-audio/
 │   ├── noise_filter/           # AudioFrame -> FilteredFrame
 │   │   ├── __init__.py         # exports the filter used by run.py
 │   │   ├── passthrough.py      # placeholder filter (no change)
+│   │   ├── notch_filter.py     # single-frequency notch filter
 │   │   └── levels.py           # dBFS helpers
 │   ├── communication/          # FilteredFrame -> network
 │   │   ├── __init__.py         # exports UdpCommunication
@@ -53,6 +54,10 @@ comm.send(result)
 
 Each module depends only on `interfaces.py` and `config.py`, so it can be rewritten
 independently as long as it keeps the same methods.
+
+The active notch filter is configured in `pi/config.py`: set
+`NOTCH_FREQUENCY_HZ` to the measured dominant motor-noise frequency (below half
+the audio sample rate) and adjust `NOTCH_QUALITY_FACTOR` to control the notch width.
 
 ## Ownership
 
