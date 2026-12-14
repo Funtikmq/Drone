@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import time
-import wave
 from datetime import datetime
 
 import numpy as np
@@ -10,6 +9,7 @@ import sounddevice as sd
 
 import config
 from .mic_capture import MicCapture
+from .wav_io import save_wav
 
 
 def record_to_wav(seconds: float, path: str) -> None:
@@ -55,12 +55,7 @@ def record_to_wav(seconds: float, path: str) -> None:
         return
 
     pcm = np.concatenate(chunks, axis=0)        # (n_samples, channels)
-    audio = (np.clip(pcm, -1.0, 1.0) * 32767).astype(np.int16)
-    with wave.open(path, "wb") as wf:
-        wf.setnchannels(channels)
-        wf.setsampwidth(2)                      # int16
-        wf.setframerate(int(sample_rate))
-        wf.writeframes(audio.tobytes())
+    audio = save_wav(path, pcm, sample_rate)
 
     duration = audio.shape[0] / sample_rate
     peak_db = 20 * np.log10(max(np.abs(audio).max(), 1) / 32768)
