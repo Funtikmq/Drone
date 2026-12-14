@@ -12,6 +12,8 @@ import struct
 import threading
 import wave
 from collections import deque
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 
@@ -19,6 +21,12 @@ HEADER = struct.Struct("<IdIBff")
 
 PREFILL_FRAMES = 4    # frames buffered before playback starts (~85 ms at 48 kHz/1024)
 MAX_FRAMES = 20       # above this the oldest audio is dropped to keep latency bounded
+
+
+def default_save_path() -> str:
+    """desktop/received_<timestamp>.wav, next to this script."""
+    name = datetime.now().strftime("received_%Y%m%d_%H%M%S.wav")
+    return str(Path(__file__).resolve().parent / name)
 
 
 def decode(packet: bytes):
@@ -79,10 +87,17 @@ class JitterBuffer:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=5005)
-    parser.add_argument("--save", help="save received audio to this WAV file")
+    parser.add_argument("--save", help="save received audio to this WAV file "
+                        "(default: desktop/received_<timestamp>.wav)")
+    parser.add_argument("--no-save", action="store_true",
+                        help="do not save a WAV file")
     parser.add_argument("--play", action="store_true",
                         help="play the received audio live on the default output device")
     args = parser.parse_args()
+    if args.no_save:
+        args.save = None
+    elif not args.save:
+        args.save = default_save_path()
 
     sd = None
     if args.play:
