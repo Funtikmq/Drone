@@ -13,7 +13,6 @@ from interfaces import Communication
 
 import config
 from interfaces import AudioCapture, Communication
-from noise_filter import PassThroughFilter
 
 from noise_filter import NotchNoiseFilter
 from spectrum_plot import save_spectrogram_png

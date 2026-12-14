@@ -5,7 +5,7 @@ CONNECTION_STRING = "/dev/ttyACM0"   # e.g. "udp:127.0.0.1:14550" for MAVProxy
 BAUD_RATE = 57600
 
 # Audio capture
-AUDIO_DEVICE = "RDPSource"        # None = default input; see `python -m sounddevice`
+AUDIO_DEVICE = 0        # None = default input; see `python -m sounddevice`
 SAMPLE_RATE = 44100
 CHANNELS = 1
 BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
