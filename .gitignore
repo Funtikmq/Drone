@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 *.wav
 *.log
+pi/audio_spectrogram.png
 .vscode/
 .idea/
 .DS_Store

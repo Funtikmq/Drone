@@ -4,20 +4,26 @@ from __future__ import annotations
 
 import threading
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 
 from audio_capture import MicCapture
 from interfaces import Communication
-from noise_filter import PassThroughFilter
 
+from noise_filter import NotchNoiseFilter
+from spectrum_plot import save_spectrogram_png
 
 def audio_pipeline(stop_event: threading.Event,
                    comm: Communication | None = None,
-                   verbose: bool = True) -> None:
+                   verbose: bool = True,
+                   save_plot: bool = False) -> None:
     """capture -> filter (-> communication if given), until stop_event is set."""
     capture = MicCapture()
-    noise_filter = PassThroughFilter()
+    noise_filter = NotchNoiseFilter()
+    raw_chunks: list[np.ndarray] = []
+    filtered_chunks: list[np.ndarray] = []
+    sample_rate: int | None = None
 
     capture.start()
     print("[audio] pipeline running" + (" (sending to PC)" if comm else " (local only)"))
@@ -27,6 +33,10 @@ def audio_pipeline(stop_event: threading.Event,
             if frame is None:
                 continue
             result = noise_filter.process(frame)
+            if save_plot:
+                raw_chunks.append(frame.samples.copy())
+                filtered_chunks.append(result.frame.samples.copy())
+                sample_rate = frame.sample_rate
             if comm is not None:
                 comm.send(result)
             if verbose and frame.seq % 50 == 0:   # ~1 line per second
@@ -36,13 +46,31 @@ def audio_pipeline(stop_event: threading.Event,
         capture.stop()
         if comm is not None:
             comm.close()
+        if save_plot and raw_chunks and sample_rate is not None:
+            raw = np.concatenate(raw_chunks, axis=0)
+            filtered = np.concatenate(filtered_chunks, axis=0)
+            if raw.shape[0] >= 256:
+                output_path = Path(__file__).with_name("audio_spectrogram.png")
+                saved_path = save_spectrogram_png(
+                    raw,
+                    filtered,
+                    sample_rate,
+                    output_path,
+                    notch_frequency_hz=noise_filter.notch_freq,
+                )
+                print(f"[audio] spectrogram saved to {saved_path}")
+            else:
+                print("[audio] not enough samples to create a spectrogram")
         print("[audio] pipeline stopped")
 
 
-def run_until_ctrl_c(comm: Communication | None = None) -> None:
+def run_until_ctrl_c(
+    comm: Communication | None = None,
+    save_plot: bool = False,
+) -> None:
     stop = threading.Event()
     try:
-        audio_pipeline(stop, comm)
+        audio_pipeline(stop, comm, save_plot=save_plot)
     except KeyboardInterrupt:
         stop.set()
 
@@ -61,7 +89,7 @@ def main() -> None:
 
     elif choice == "2":
         print("Press Ctrl+C to stop.")
-        run_until_ctrl_c()
+        run_until_ctrl_c(save_plot=True)
 
     elif choice == "3":
         from motors import run_motor_test
