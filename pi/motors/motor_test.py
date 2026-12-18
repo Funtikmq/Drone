@@ -148,7 +148,10 @@ def stop_requested():
     return False
 
 
-def run_all_motors(vehicle, throttle_percent, duration_sec):
+def run_all_motors(vehicle, throttle_percent, duration_sec,
+                   on_motors_start=None, on_motors_stop=None):
+    """on_motors_start runs right after arming succeeds, just before the throttle
+    ramp; on_motors_stop runs after the disarm (so slow cleanup never delays it)."""
     min_pwm = throttle_to_pwm(vehicle, 0)
 
     if not set_mode(vehicle, "STABILIZE"):
@@ -161,9 +164,11 @@ def run_all_motors(vehicle, throttle_percent, duration_sec):
     print(f"All motors at {throttle_percent:g}% for {duration_sec:g} s.")
     print("Type q or d and press Enter to stop.")
 
-    start = time.monotonic()
     period = 1.0 / SEND_RATE_HZ
     try:
+        if on_motors_start is not None:
+            on_motors_start()
+        start = time.monotonic()
         while True:
             elapsed = time.monotonic() - start
             if elapsed >= duration_sec:
@@ -180,14 +185,17 @@ def run_all_motors(vehicle, throttle_percent, duration_sec):
             time.sleep(period)
     finally:
         disarm(vehicle, min_pwm)
+        if on_motors_stop is not None:
+            on_motors_stop()
 
 
-def run_motor_test(on_connected=None):
+def run_motor_test(on_connected=None, on_motors_start=None, on_motors_stop=None):
     """Interactive motor test (previously app.py main()).
 
     on_connected: optional callable run once the drone connection is up and
-    before any test starts (used to start audio capture). If it returns False
-    the test is aborted.
+    before any test starts. If it returns False the test is aborted.
+    on_motors_start / on_motors_stop: called around each motor run (used to
+    start and stop audio capture only while the motors are spinning).
     """
     vehicle = None
     try:
@@ -234,7 +242,7 @@ def run_motor_test(on_connected=None):
                 print("Test cancelled.")
                 continue
 
-            run_all_motors(vehicle, throttle, duration)
+            run_all_motors(vehicle, throttle, duration, on_motors_start, on_motors_stop)
 
     except (KeyboardInterrupt, EOFError):
         print("\nStop requested.")
