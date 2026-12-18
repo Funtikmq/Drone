@@ -182,8 +182,13 @@ def run_all_motors(vehicle, throttle_percent, duration_sec):
         disarm(vehicle, min_pwm)
 
 
-def run_motor_test():
-    """Interactive motor test (previously app.py main())."""
+def run_motor_test(on_connected=None):
+    """Interactive motor test (previously app.py main()).
+
+    on_connected: optional callable run once the drone connection is up and
+    before any test starts (used to start audio capture). If it returns False
+    the test is aborted.
+    """
     vehicle = None
     try:
         print(f"Connecting to {config.CONNECTION_STRING} ...")
@@ -194,6 +199,9 @@ def run_motor_test():
             heartbeat_timeout=30,
         )
         print(f"Connected. Armed: {vehicle.armed}, mode: {vehicle.mode.name}")
+        if on_connected is not None and on_connected() is False:
+            print("Aborted: setup after connection failed.")
+            return
         print("!!! REMOVE THE PROPELLERS BEFORE TESTING !!!")
 
         while True:
