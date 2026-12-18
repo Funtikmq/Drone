@@ -1,7 +1,9 @@
 """Audio capture: microphone (or simulated source) -> AudioFrame."""
 from .sim_capture import SimulatedCapture
+from .session import CaptureSession, make_capture
 
-__all__ = ["MicCapture", "SimulatedCapture", "run_record_test"]
+__all__ = ["MicCapture", "SimulatedCapture", "CaptureSession", "make_capture",
+           "run_record_test"]
 
 
 def __getattr__(name):

@@ -12,6 +12,11 @@ from interfaces import FilteredFrame
 
 HEADER = struct.Struct("<IdIBff")
 
+# Connection check Pi -> desktop (lengths differ from HEADER.size, so they
+# are never mistaken for audio packets). Must match desktop/receiver.py.
+HELLO = b"DRONE_HELLO"
+ACK = b"DRONE_ACK"
+
 
 def encode(result: FilteredFrame) -> bytes:
     f = result.frame
