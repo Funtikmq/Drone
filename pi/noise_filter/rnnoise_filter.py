@@ -5,14 +5,17 @@ from pyrnnoise import RNNoise
 
 from interfaces import AudioFrame, FilteredFrame, NoiseFilter
 from .levels import rms_dbfs
+from .throttle_map import NotchBank, ThrottleState, noise_frequencies
 
 _RNNOISE_FRAME_SIZE = 480
 
 
 class RNNoiseFilter(NoiseFilter):
-    """Streaming speech denoiser backed by RNNoise."""
+    """Streaming RNNoise denoiser with optional throttle-tracked notches."""
 
-    def __init__(self) -> None:
+    def __init__(self, throttle: ThrottleState | None = None) -> None:
+        self.throttle = throttle
+        self._notches = NotchBank()
         self._denoiser: RNNoise | None = None
         self._sample_rate: int | None = None
         self._n_channels: int | None = None
@@ -47,6 +50,12 @@ class RNNoiseFilter(NoiseFilter):
             raise RuntimeError("RNNoise was not initialized")
 
         raw_level = rms_dbfs(samples)
+        if self.throttle is not None:
+            freqs = noise_frequencies(self.throttle.percent, frame.sample_rate)
+            samples = self._notches.process(
+                samples.astype(np.float64), freqs, frame.sample_rate
+            ).astype(np.float32)
+
         pcm = np.clip(np.rint(samples.T * 32768.0), -32768, 32767).astype(np.int16)
         denoised_frames = [
             denoised

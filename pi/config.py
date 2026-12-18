@@ -16,7 +16,7 @@ BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
 # frequency (Hz) of the motor/propeller noise. Linear interpolation between points.
 THROTTLE_NOISE_MAP = [
     (0, 0.0),        # motors idle: no notch
-    (10, 100.0),
+    (10, 500.0),
     (20, 150.0),
     (30, 200.0),
     (40, 250.0),

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 from interfaces import AudioFrame
-from noise_filter import RNNoiseFilter
+from noise_filter import RNNoiseFilter, ThrottleState
 
 
 class RNNoiseFilterTest(unittest.TestCase):
@@ -61,6 +62,34 @@ class RNNoiseFilterTest(unittest.TestCase):
         input_rms = float(np.sqrt(np.mean(np.concatenate(input_chunks) ** 2)))
         output_rms = float(np.sqrt(np.mean(np.concatenate(output_chunks) ** 2)))
         self.assertLess(output_rms, input_rms * 0.5)
+
+    def test_applies_throttle_map_notches_before_rnnoise(self) -> None:
+        captured: list[np.ndarray] = []
+
+        class PassthroughRNNoise:
+            def __init__(self, sample_rate: int) -> None:
+                self.sample_rate = sample_rate
+
+            def denoise_chunk(self, samples: np.ndarray):
+                captured.append(samples.copy())
+                return (
+                    (np.zeros((1, 1), dtype=np.float32), samples[:, start:start + 480])
+                    for start in range(0, samples.shape[1], 480)
+                )
+
+        rate = 48000
+        samples = (
+            0.5 * np.sin(2 * np.pi * 500 * np.arange(4800) / rate)
+        ).astype(np.float32)[:, None]
+        throttle = ThrottleState()
+        throttle.percent = 10.0
+        frame = AudioFrame(samples, rate, 0.0, 0)
+
+        with patch("noise_filter.rnnoise_filter.RNNoise", PassthroughRNNoise):
+            RNNoiseFilter(throttle=throttle).process(frame)
+
+        filtered_input = captured[0].astype(np.float32) / 32768.0
+        self.assertLess(float(np.sqrt(np.mean(filtered_input ** 2))), 0.2)
 
     def test_rejects_non_finite_samples(self) -> None:
         frame = AudioFrame(
