@@ -149,9 +149,11 @@ def stop_requested():
 
 
 def run_all_motors(vehicle, throttle_percent, duration_sec,
-                   on_motors_start=None, on_motors_stop=None):
-    """on_motors_start runs right after arming succeeds, just before the throttle
-    ramp; on_motors_stop runs after the disarm (so slow cleanup never delays it)."""
+                   on_motors_start=None, on_motors_stop=None, on_throttle=None):
+    """on_motors_start(throttle_percent) runs right after arming succeeds, just
+    before the throttle ramp; on_throttle(percent) gets the current (ramped)
+    throttle on every send; on_motors_stop() runs after the disarm (so slow
+    cleanup never delays it)."""
     min_pwm = throttle_to_pwm(vehicle, 0)
 
     if not set_mode(vehicle, "STABILIZE"):
@@ -166,8 +168,10 @@ def run_all_motors(vehicle, throttle_percent, duration_sec,
 
     period = 1.0 / SEND_RATE_HZ
     try:
+        if on_throttle is not None:
+            on_throttle(0.0)
         if on_motors_start is not None:
-            on_motors_start()
+            on_motors_start(throttle_percent)
         start = time.monotonic()
         while True:
             elapsed = time.monotonic() - start
@@ -180,16 +184,22 @@ def run_all_motors(vehicle, throttle_percent, duration_sec,
                 break
 
             ramp = min(1.0, elapsed / RAMP_SEC) if RAMP_SEC > 0 else 1.0
-            pwm = throttle_to_pwm(vehicle, throttle_percent * ramp)
+            current = throttle_percent * ramp
+            if on_throttle is not None:
+                on_throttle(current)
+            pwm = throttle_to_pwm(vehicle, current)
             send_rc_override(vehicle, pwm)
             time.sleep(period)
     finally:
+        if on_throttle is not None:
+            on_throttle(0.0)
         disarm(vehicle, min_pwm)
         if on_motors_stop is not None:
             on_motors_stop()
 
 
-def run_motor_test(on_connected=None, on_motors_start=None, on_motors_stop=None):
+def run_motor_test(on_connected=None, on_motors_start=None, on_motors_stop=None,
+                   on_throttle=None):
     """Interactive motor test (previously app.py main()).
 
     on_connected: optional callable run once the drone connection is up and
@@ -242,7 +252,8 @@ def run_motor_test(on_connected=None, on_motors_start=None, on_motors_stop=None)
                 print("Test cancelled.")
                 continue
 
-            run_all_motors(vehicle, throttle, duration, on_motors_start, on_motors_stop)
+            run_all_motors(vehicle, throttle, duration, on_motors_start, on_motors_stop,
+                           on_throttle)
 
     except (KeyboardInterrupt, EOFError):
         print("\nStop requested.")

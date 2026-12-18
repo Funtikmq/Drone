@@ -62,13 +62,28 @@ class CaptureSession:
         self._lost = 0
         self._max_backlog = 0
         self._filter_errors = 0
+        self._live_throttle = 0.0
+        self._filter_throttle = None
+        self._label = ""
 
     # ---------- lifecycle ----------
 
-    def start(self) -> None:
-        """Start a recording. Can be called again after stop(): one WAV per run."""
+    def set_throttle(self, percent: float) -> None:
+        """Current motor throttle (%); stamped on every frame at capture time."""
+        self._live_throttle = float(percent)
+
+    def start(self, throttle: float | None = None) -> None:
+        """Start a recording. Can be called again after stop(): one WAV per run.
+
+        throttle: the throttle (%) of this run, used in the WAV file name.
+        """
         if self._reader is not None:
             return
+        if throttle is not None:
+            self._live_throttle = float(throttle)
+            self._label = f"t{throttle:g}"
+        else:
+            self._label = ""
         self._stop_event.clear()
         self._backlog = queue.Queue()
         self._raw_chunks = []
@@ -76,8 +91,9 @@ class CaptureSession:
         self._frames = self._lost = self._max_backlog = self._filter_errors = 0
         noise_filter = None
         if self._use_filter:
-            from noise_filter import SpectralNoiseFilter   # needs noisereduce
-            noise_filter = SpectralNoiseFilter()
+            from noise_filter import SpectralNoiseFilter, ThrottleState   # needs noisereduce
+            self._filter_throttle = ThrottleState()    # set per frame by the filter thread
+            noise_filter = SpectralNoiseFilter(throttle=self._filter_throttle)
         self._capture.start()
         if noise_filter is not None:
             self._worker = threading.Thread(target=self._filter_loop, args=(noise_filter,),
@@ -124,7 +140,7 @@ class CaptureSession:
                 if self._save_raw:
                     self._raw_chunks.append(frame.samples)
                 if self._use_filter:
-                    self._backlog.put(frame)
+                    self._backlog.put((frame, self._live_throttle))
                     self._max_backlog = max(self._max_backlog, self._backlog.qsize())
         finally:
             if self._use_filter:
@@ -135,7 +151,8 @@ class CaptureSession:
             item = self._backlog.get()
             if item is _DONE:
                 break
-            frame: AudioFrame = item
+            frame, throttle = item
+            self._filter_throttle.percent = throttle   # throttle at capture time
             try:
                 result = noise_filter.process(frame)
             except Exception as exc:
@@ -159,6 +176,7 @@ class CaptureSession:
             if not chunks:
                 print(f"[capture] no {suffix} audio to save")
                 continue
-            path = self._save_dir / f"audio_{stamp}_{suffix}.wav"
+            tag = f"_{self._label}" if self._label else ""
+            path = self._save_dir / f"audio_{stamp}{tag}_{suffix}.wav"
             audio = save_wav(path, np.concatenate(chunks, axis=0), self._sample_rate)
             print(f"[capture] WAV saved: {path} ({audio.shape[0] / self._sample_rate:.1f} s)")

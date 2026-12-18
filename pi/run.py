@@ -20,7 +20,8 @@ def run_with_capture(session: CaptureSession, comm=None) -> None:
 
     try:
         run_motor_test(on_connected=on_connected,
-                       on_motors_start=session.start,
+                       on_motors_start=session.start,       # called with the throttle (%)
+                       on_throttle=session.set_throttle,    # live (ramped) throttle
                        on_motors_stop=session.stop)
     finally:
         session.stop()            # no-op if not recording (e.g. Ctrl+C mid-run)

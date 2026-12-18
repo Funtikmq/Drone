@@ -6,5 +6,6 @@ export the one to use here.
 
 # from .notch_filter import NotchNoiseFilter
 from .spectral_filter import SpectralNoiseFilter
+from .throttle_map import ThrottleState
 
-__all__ = ["SpectralNoiseFilter"]
+__all__ = ["SpectralNoiseFilter", "ThrottleState"]
