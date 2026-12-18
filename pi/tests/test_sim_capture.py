@@ -29,6 +29,29 @@ def _write_wav(path: str, data: np.ndarray, rate: int) -> None:
         w.writeframes((data * 32767).astype("<i2").tobytes())
 
 
+class SaveWavTest(unittest.TestCase):
+    def test_roundtrip(self) -> None:
+        from audio_capture.wav_io import save_wav
+        data = np.linspace(-1, 1, 480, dtype=np.float32)[:, None]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x.wav")
+            save_wav(path, data, 48000)
+            with wave.open(path, "rb") as w:
+                self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getframerate()),
+                                 (1, 2, 48000))
+                self.assertEqual(w.getnframes(), 480)
+
+    def test_receiver_default_path_is_in_desktop_dir(self) -> None:
+        sys.path.insert(0, DESKTOP_DIR)
+        try:
+            from receiver import default_save_path
+        finally:
+            sys.path.remove(DESKTOP_DIR)
+        p = default_save_path()
+        self.assertEqual(os.path.realpath(os.path.dirname(p)), os.path.realpath(DESKTOP_DIR))
+        self.assertTrue(p.endswith(".wav"))
+
+
 class SimulatedCaptureTest(unittest.TestCase):
     def test_frames_shape_seq_and_realtime_pace(self) -> None:
         cap = SimulatedCapture(path="does_not_exist.wav")   # sine fallback

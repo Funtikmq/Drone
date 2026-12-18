@@ -16,6 +16,7 @@ from interfaces import AudioCapture, Communication
 from noise_filter import SpectralNoiseFilter
 # from noise_filter import NotchNoiseFilter
 from spectrum_plot import save_spectrogram_png
+from audio_capture.wav_io import save_wav
 
 def make_capture() -> AudioCapture:
     """Real microphone, or the simulated WAV source if config says so."""
@@ -29,7 +30,8 @@ def make_capture() -> AudioCapture:
 def audio_pipeline(stop_event: threading.Event,
                    comm: Communication | None = None,
                    verbose: bool = True,
-                   save_plot: bool = False) -> None:
+                   save_plot: bool = False,
+                   save_wav_files: bool = False) -> None:
     """capture -> filter (-> communication if given), until stop_event is set."""
     capture = MicCapture()
     noise_filter = SpectralNoiseFilter()
@@ -45,7 +47,7 @@ def audio_pipeline(stop_event: threading.Event,
             if frame is None:
                 continue
             result = noise_filter.process(frame)
-            if save_plot:
+            if save_plot or save_wav_files:
                 raw_chunks.append(frame.samples.copy())
                 filtered_chunks.append(result.frame.samples.copy())
                 sample_rate = frame.sample_rate
@@ -58,10 +60,18 @@ def audio_pipeline(stop_event: threading.Event,
         capture.stop()
         if comm is not None:
             comm.close()
-        if save_plot and raw_chunks and sample_rate is not None:
+        if (save_plot or save_wav_files) and raw_chunks and sample_rate is not None:
             raw = np.concatenate(raw_chunks, axis=0)
             filtered = np.concatenate(filtered_chunks, axis=0)
-            if raw.shape[0] >= 256:
+            if save_wav_files:
+                stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                out_dir = Path(__file__).parent
+                raw_path = out_dir / f"audio_{stamp}_raw.wav"
+                filtered_path = out_dir / f"audio_{stamp}_filtered.wav"
+                save_wav(raw_path, raw, sample_rate)
+                save_wav(filtered_path, filtered, sample_rate)
+                print(f"[audio] WAV saved: {raw_path}\n[audio] WAV saved: {filtered_path}")
+            if save_plot and raw.shape[0] >= 256:
                 output_path = Path(__file__).with_name("audio_spectrogram.png")
                 saved_path = save_spectrogram_png(
                     raw,
@@ -71,7 +81,7 @@ def audio_pipeline(stop_event: threading.Event,
                     # notch_frequency_hz=noise_filter.notch_freq,
                 )
                 print(f"[audio] spectrogram saved to {saved_path}")
-            else:
+            elif save_plot:
                 print("[audio] not enough samples to create a spectrogram")
         print("[audio] pipeline stopped")
 
@@ -79,10 +89,11 @@ def audio_pipeline(stop_event: threading.Event,
 def run_until_ctrl_c(
     comm: Communication | None = None,
     save_plot: bool = False,
+    save_wav_files: bool = False,
 ) -> None:
     stop = threading.Event()
     try:
-        audio_pipeline(stop, comm, save_plot=save_plot)
+        audio_pipeline(stop, comm, save_plot=save_plot, save_wav_files=save_wav_files)
     except KeyboardInterrupt:
         stop.set()
 
@@ -93,7 +104,6 @@ def main() -> None:
     print("3) Audio capture + filter + motor test")
     print("4) Audio capture + filter + send to PC")
     print("5) Audio capture only (record and save to WAV)")
-    print("6) Simulated audio (WAV loop, no mic) + filter + send to PC")
     choice = input("Select: ").strip()
 
     if choice == "1":
@@ -102,18 +112,19 @@ def main() -> None:
 
     elif choice == "2":
         print("Press Ctrl+C to stop.")
-        run_until_ctrl_c(save_plot=True)
+        run_until_ctrl_c(save_plot=True, save_wav_files=True)
 
     elif choice == "3":
         from motors import run_motor_test
         stop = threading.Event()
-        audio = threading.Thread(target=audio_pipeline, args=(stop,), daemon=True)
+        audio = threading.Thread(target=audio_pipeline, args=(stop,),
+                                 kwargs={"save_wav_files": True}, daemon=True)
         audio.start()
         try:
             run_motor_test()
         finally:
             stop.set()
-            audio.join(timeout=3)
+            audio.join(timeout=10)
 
     elif choice == "4":
         from communication import UdpCommunication
@@ -124,11 +135,6 @@ def main() -> None:
         from audio_capture import run_record_test
         run_record_test()
 
-    elif choice == "6":
-        from communication import UdpCommunication
-        config.USE_SIMULATED_CAPTURE = True
-        print("Press Ctrl+C to stop.")
-        run_until_ctrl_c(UdpCommunication())
 
     else:
         print("Unknown option.")
