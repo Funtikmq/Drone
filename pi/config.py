@@ -12,6 +12,20 @@ BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
 # NOTCH_FREQUENCY_HZ = 500.0  # Set to the measured dominant motor-noise frequency
 # NOTCH_QUALITY_FACTOR = 30.0
 
+# Motor noise map: throttle (%, same scale as the motor test prompt) -> fundamental
+# frequency (Hz) of the motor/propeller noise. Linear interpolation between points.
+THROTTLE_NOISE_MAP = [
+    (0, 0.0),        # motors idle: no notch
+    (10, 100.0),
+    (20, 150.0),
+    (30, 200.0),
+    (40, 250.0),
+    (50, 300.0),
+]
+NOISE_HARMONICS = 4          # notch the fundamental and this many multiples (total = this)
+NOISE_NOTCH_Q = 15.0         # higher = narrower notch
+NOISE_MIN_HZ = 30.0          # below this fundamental the notch bank is off
+
 # Simulated capture (no microphone): loops a WAV file in real time
 USE_SIMULATED_CAPTURE = False
 SIM_WAV_PATH = "sample.wav"   # falls back to a 440 Hz sine if missing

@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 
 HEADER = struct.Struct("<IdIBff")
+HELLO = b"DRONE_HELLO"   # connection check from the Pi; must match packet.py
+ACK = b"DRONE_ACK"
 
 PREFILL_FRAMES = 4    # frames buffered before playback starts (~85 ms at 48 kHz/1024)
 MAX_FRAMES = 20       # above this the oldest audio is dropped to keep latency bounded
@@ -113,9 +115,15 @@ def main() -> None:
     last_seq = None
     try:
         while True:
-            packet, _ = sock.recvfrom(65535)
+            packet, addr = sock.recvfrom(65535)
+            if packet == HELLO:
+                sock.sendto(ACK, addr)
+                print(f"Pi connected ({addr[0]})")
+                continue
             seq, ts, sr, ch, raw_db, noise_db, samples = decode(packet)
 
+            if last_seq is not None and seq <= last_seq:
+                last_seq = None          # new Pi session (seq restarted)
             if last_seq is not None and seq != last_seq + 1:
                 print(f"lost {seq - last_seq - 1} frame(s)")
             last_seq = seq
@@ -139,11 +147,11 @@ def main() -> None:
             if wav is not None:
                 wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
 
-            if seq % 50 == 0:
+            if seq % 200 == 0:
                 extra = ""
                 if jitter is not None:
                     extra = f" | underruns {jitter.underruns} dropped {jitter.dropped}"
-                print(f"#{seq} raw {raw_db:6.1f} dBFS | ambient {noise_db:6.1f} dBFS{extra}")
+                print(f"#{seq} received{extra}")
     except KeyboardInterrupt:
         pass
     finally:
