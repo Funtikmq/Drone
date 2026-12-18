@@ -21,8 +21,8 @@ drone-audio/
 │   │   └── sim_capture.py      # WAV loop in real time (no mic needed)
 │   ├── noise_filter/           # AudioFrame -> FilteredFrame
 │   │   ├── __init__.py         # exports the filter used by run.py
-│   │   ├── passthrough.py      # placeholder filter (no change)
-│   │   ├── notch_filter.py     # single-frequency notch filter
+│   │   ├── spectral_filter.py  # spectral noise reduction (default)
+│   │   ├── notch_filter.py     # inactive single-frequency notch filter
 │   │   └── levels.py           # dBFS helpers
 │   ├── communication/          # FilteredFrame -> network
 │   │   ├── __init__.py         # exports UdpCommunication
@@ -36,7 +36,7 @@ drone-audio/
 
 Each module is a folder (Python package). Files inside a folder can be split
 or added freely; other code imports only what the folder's `__init__.py`
-exports, e.g. `from noise_filter import PassThroughFilter`.
+exports, e.g. `from noise_filter import SpectralNoiseFilter`.
 
 ## Data flow
 
@@ -55,9 +55,8 @@ comm.send(result)
 Each module depends only on `interfaces.py` and `config.py`, so it can be rewritten
 independently as long as it keeps the same methods.
 
-The active notch filter is configured in `pi/config.py`: set
-`NOTCH_FREQUENCY_HZ` to the measured dominant motor-noise frequency (below half
-the audio sample rate) and adjust `NOTCH_QUALITY_FACTOR` to control the notch width.
+`run.py` uses `SpectralNoiseFilter` by default. The notch filter is currently
+inactive; its import and configuration are commented out.
 
 ## Ownership
 
