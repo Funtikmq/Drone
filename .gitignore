@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .venv/
 *.log
+.*wav
 pi/audio_spectrogram.png
 pi/audio_*.wav
 desktop/received_*.wav
