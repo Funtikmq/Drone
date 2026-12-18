@@ -148,7 +148,12 @@ def stop_requested():
     return False
 
 
-def run_all_motors(vehicle, throttle_percent, duration_sec):
+def run_all_motors(vehicle, throttle_percent, duration_sec,
+                   on_motors_start=None, on_motors_stop=None, on_throttle=None):
+    """on_motors_start(throttle_percent) runs right after arming succeeds, just
+    before the throttle ramp; on_throttle(percent) gets the current (ramped)
+    throttle on every send; on_motors_stop() runs after the disarm (so slow
+    cleanup never delays it)."""
     min_pwm = throttle_to_pwm(vehicle, 0)
 
     if not set_mode(vehicle, "STABILIZE"):
@@ -161,9 +166,13 @@ def run_all_motors(vehicle, throttle_percent, duration_sec):
     print(f"All motors at {throttle_percent:g}% for {duration_sec:g} s.")
     print("Type q or d and press Enter to stop.")
 
-    start = time.monotonic()
     period = 1.0 / SEND_RATE_HZ
     try:
+        if on_throttle is not None:
+            on_throttle(0.0)
+        if on_motors_start is not None:
+            on_motors_start(throttle_percent)
+        start = time.monotonic()
         while True:
             elapsed = time.monotonic() - start
             if elapsed >= duration_sec:
@@ -175,15 +184,29 @@ def run_all_motors(vehicle, throttle_percent, duration_sec):
                 break
 
             ramp = min(1.0, elapsed / RAMP_SEC) if RAMP_SEC > 0 else 1.0
-            pwm = throttle_to_pwm(vehicle, throttle_percent * ramp)
+            current = throttle_percent * ramp
+            if on_throttle is not None:
+                on_throttle(current)
+            pwm = throttle_to_pwm(vehicle, current)
             send_rc_override(vehicle, pwm)
             time.sleep(period)
     finally:
+        if on_throttle is not None:
+            on_throttle(0.0)
         disarm(vehicle, min_pwm)
+        if on_motors_stop is not None:
+            on_motors_stop()
 
 
-def run_motor_test():
-    """Interactive motor test (previously app.py main())."""
+def run_motor_test(on_connected=None, on_motors_start=None, on_motors_stop=None,
+                   on_throttle=None):
+    """Interactive motor test (previously app.py main()).
+
+    on_connected: optional callable run once the drone connection is up and
+    before any test starts. If it returns False the test is aborted.
+    on_motors_start / on_motors_stop: called around each motor run (used to
+    start and stop audio capture only while the motors are spinning).
+    """
     vehicle = None
     try:
         print(f"Connecting to {config.CONNECTION_STRING} ...")
@@ -194,6 +217,9 @@ def run_motor_test():
             heartbeat_timeout=30,
         )
         print(f"Connected. Armed: {vehicle.armed}, mode: {vehicle.mode.name}")
+        if on_connected is not None and on_connected() is False:
+            print("Aborted: setup after connection failed.")
+            return
         print("!!! REMOVE THE PROPELLERS BEFORE TESTING !!!")
 
         while True:
@@ -226,7 +252,8 @@ def run_motor_test():
                 print("Test cancelled.")
                 continue
 
-            run_all_motors(vehicle, throttle, duration)
+            run_all_motors(vehicle, throttle, duration, on_motors_start, on_motors_stop,
+                           on_throttle)
 
     except (KeyboardInterrupt, EOFError):
         print("\nStop requested.")

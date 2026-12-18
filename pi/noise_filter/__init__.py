@@ -1,8 +1,13 @@
 """Motor/propeller noise removal and ambient noise level estimation.
 
-Owner: colleague. Add new filters as separate files in this folder and
-export the one to use here.
+Add filter implementations as separate files in this folder and export them
+here.
 """
-from .passthrough import PassThroughFilter
 
-__all__ = ["PassThroughFilter"]
+# from .notch_filter import NotchNoiseFilter
+from .spectral_filter import SpectralNoiseFilter
+from .rnnoise_filter import RNNoiseFilter
+from .gain_filter import GainFilter
+from .throttle_map import ThrottleState
+
+__all__ = ["SpectralNoiseFilter", "RNNoiseFilter", "GainFilter", "ThrottleState"]

@@ -13,13 +13,16 @@ from interfaces import AudioCapture, AudioFrame
 
 class MicCapture(AudioCapture):
     def __init__(self) -> None:
-        self._queue: queue.Queue[AudioFrame] = queue.Queue(maxsize=100)
+        self._queue: queue.Queue[AudioFrame] = queue.Queue(maxsize=2000)  # ~46 s
         self._stream: sd.InputStream | None = None
         self._seq = 0
+        self.overflows = 0       # frames dropped because the queue was full
+        self.status_errors = 0   # PortAudio over/underflow flags
 
     def _callback(self, indata, frames, time_info, status) -> None:
+        # No printing here: this runs in the real-time audio thread.
         if status:
-            print(f"[capture] {status}")
+            self.status_errors += 1
         frame = AudioFrame(
             samples=indata.copy().astype(np.float32),
             sample_rate=config.SAMPLE_RATE,
@@ -30,9 +33,12 @@ class MicCapture(AudioCapture):
         try:
             self._queue.put_nowait(frame)
         except queue.Full:
-            print("[capture] queue full, dropping frame")
+            self.overflows += 1
 
     def start(self) -> None:
+        self._seq = 0
+        self.overflows = 0
+        self.status_errors = 0
         self._stream = sd.InputStream(
             device=config.AUDIO_DEVICE,
             samplerate=config.SAMPLE_RATE,
@@ -54,3 +60,6 @@ class MicCapture(AudioCapture):
             self._stream.stop()
             self._stream.close()
             self._stream = None
+        if self.overflows or self.status_errors:
+            print(f"[capture] queue overflows: {self.overflows}, "
+                  f"audio status errors: {self.status_errors}")

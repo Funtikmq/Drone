@@ -1,54 +1,39 @@
 #!/usr/bin/env python3
-"""Entry point on the Pi. Starts the modules from a simple menu."""
+"""Entry point on the Pi. Starts the modules from a simple menu.
+
+Every capture test runs together with the motor test. Audio capture starts
+only when the motors start (after the drone connection is established and,
+for option 4, the desktop has answered) and stops when the motors stop.
+Each motor run produces its own WAV.
+"""
 from __future__ import annotations
 
-import threading
-
-from audio_capture import MicCapture
-from interfaces import Communication
-from noise_filter import PassThroughFilter
+from audio_capture import CaptureSession
 
 
-def audio_pipeline(stop_event: threading.Event,
-                   comm: Communication | None = None,
-                   verbose: bool = True) -> None:
-    """capture -> filter (-> communication if given), until stop_event is set."""
-    capture = MicCapture()
-    noise_filter = PassThroughFilter()
+def run_with_capture(session: CaptureSession, comm=None) -> None:
+    from motors import run_motor_test
 
-    capture.start()
-    print("[audio] pipeline running" + (" (sending to PC)" if comm else " (local only)"))
+    def on_connected() -> bool:
+        # Fail early, before any motor spins, if the desktop is unreachable.
+        return comm is None or comm.handshake()
+
     try:
-        while not stop_event.is_set():
-            frame = capture.read(timeout=0.5)
-            if frame is None:
-                continue
-            result = noise_filter.process(frame)
-            if comm is not None:
-                comm.send(result)
-            if verbose and frame.seq % 50 == 0:   # ~1 line per second
-                print(f"[audio] #{frame.seq} raw {result.raw_level_db:6.1f} dBFS"
-                      f" | ambient {result.noise_level_db:6.1f} dBFS")
+        run_motor_test(on_connected=on_connected,
+                       on_motors_start=session.start,       # called with the throttle (%)
+                       on_throttle=session.set_throttle,    # live (ramped) throttle
+                       on_motors_stop=session.stop)
     finally:
-        capture.stop()
+        session.stop()            # no-op if not recording (e.g. Ctrl+C mid-run)
         if comm is not None:
             comm.close()
-        print("[audio] pipeline stopped")
-
-
-def run_until_ctrl_c(comm: Communication | None = None) -> None:
-    stop = threading.Event()
-    try:
-        audio_pipeline(stop, comm)
-    except KeyboardInterrupt:
-        stop.set()
 
 
 def main() -> None:
-    print("1) Motor test only")
-    print("2) Audio capture + filter (local, prints levels)")
-    print("3) Audio capture + filter + motor test")
-    print("4) Audio capture + filter + send to PC")
+    print("1) Motor test")
+    print("2) Motor test + capture, no filter (WAV saved on Pi)")
+    print("3) Motor test + capture + filter (WAV saved on Pi)")
+    print("4) Motor test + capture + filter + send to desktop (WAV saved on desktop)")
     choice = input("Select: ").strip()
 
     if choice == "1":
@@ -56,24 +41,15 @@ def main() -> None:
         run_motor_test()
 
     elif choice == "2":
-        print("Press Ctrl+C to stop.")
-        run_until_ctrl_c()
+        run_with_capture(CaptureSession(use_filter=False, save_raw=True))
 
     elif choice == "3":
-        from motors import run_motor_test
-        stop = threading.Event()
-        audio = threading.Thread(target=audio_pipeline, args=(stop,), daemon=True)
-        audio.start()
-        try:
-            run_motor_test()
-        finally:
-            stop.set()
-            audio.join(timeout=3)
+        run_with_capture(CaptureSession(use_filter=True, save_raw=True, save_filtered=True))
 
     elif choice == "4":
         from communication import UdpCommunication
-        print("Press Ctrl+C to stop.")
-        run_until_ctrl_c(UdpCommunication())
+        comm = UdpCommunication()
+        run_with_capture(CaptureSession(use_filter=True, comm=comm, save_raw=False), comm)
 
     else:
         print("Unknown option.")

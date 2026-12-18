@@ -1,8 +1,11 @@
 __pycache__/
 *.py[cod]
 .venv/
-*.wav
 *.log
+.*wav
+pi/audio_spectrogram.png
+pi/audio_*.wav
+desktop/received_*.wav
 .vscode/
 .idea/
 .DS_Store
