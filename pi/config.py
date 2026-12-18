@@ -25,6 +25,7 @@ THROTTLE_NOISE_MAP = [
 NOISE_HARMONICS = 4          # notch the fundamental and this many multiples (total = this)
 NOISE_NOTCH_Q = 15.0         # higher = narrower notch
 NOISE_MIN_HZ = 30.0          # below this fundamental the notch bank is off
+POST_FILTER_GAIN_DB = 6.0    # fixed gain after noise reduction; clips at full scale
 
 # Simulated capture (no microphone): loops a WAV file in real time
 USE_SIMULATED_CAPTURE = False
