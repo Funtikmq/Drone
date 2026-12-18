@@ -5,7 +5,7 @@ export the one to use here.
 """
 
 
-from .passthrough import PassThroughFilter
+#from .passthrough import PassThroughFilter
 from .notch_filter import NotchNoiseFilter
 
 __all__ = ["NotchNoiseFilter", "PassThroughFilter"]
