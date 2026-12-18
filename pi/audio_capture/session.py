@@ -91,9 +91,12 @@ class CaptureSession:
         self._frames = self._lost = self._max_backlog = self._filter_errors = 0
         noise_filter = None
         if self._use_filter:
-            from noise_filter import RNNoiseFilter, ThrottleState
+            from noise_filter import GainFilter, RNNoiseFilter, ThrottleState
             self._filter_throttle = ThrottleState()    # set per frame by the filter thread
-            noise_filter = RNNoiseFilter(throttle=self._filter_throttle)
+            noise_filter = GainFilter(
+                RNNoiseFilter(throttle=self._filter_throttle),
+                gain_db=config.POST_FILTER_GAIN_DB,
+            )
         self._capture.start()
         if noise_filter is not None:
             self._worker = threading.Thread(target=self._filter_loop, args=(noise_filter,),
