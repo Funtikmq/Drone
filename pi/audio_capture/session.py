@@ -12,6 +12,7 @@ import queue
 import threading
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 
@@ -64,6 +65,7 @@ class CaptureSession:
         self._filter_errors = 0
         self._live_throttle = 0.0
         self._filter_throttle = None
+        self._close_filter: Callable[[], None] | None = None
         self._label = ""
 
     # ---------- lifecycle ----------
@@ -91,13 +93,22 @@ class CaptureSession:
         self._frames = self._lost = self._max_backlog = self._filter_errors = 0
         noise_filter = None
         if self._use_filter:
-            from noise_filter import GainFilter, RNNoiseFilter, ThrottleState
-            self._filter_throttle = ThrottleState()    # set per frame by the filter thread
+            from noise_filter import GainFilter, NoiseRepellentFilter, ThrottleState
+            self._filter_throttle = ThrottleState()
+            repellent = NoiseRepellentFilter(throttle=self._filter_throttle)
+            self._close_filter = repellent.close
             noise_filter = GainFilter(
-                RNNoiseFilter(throttle=self._filter_throttle),
+                repellent,
                 gain_db=config.POST_FILTER_GAIN_DB,
             )
-        self._capture.start()
+        try:
+            self._capture.start()
+        except Exception:
+            if self._close_filter is not None:
+                self._close_filter()
+                self._close_filter = None
+            self._filter_throttle = None
+            raise
         if noise_filter is not None:
             self._worker = threading.Thread(target=self._filter_loop, args=(noise_filter,),
                                             name="filter", daemon=True)
@@ -118,6 +129,10 @@ class CaptureSession:
             if left > 1:
                 print(f"[capture] finishing filter, {left} frames left ...")
             self._worker.join()
+        if self._close_filter is not None:
+            self._close_filter()
+            self._close_filter = None
+        self._filter_throttle = None
         self._reader = self._worker = None
         self._save_files()
         print(f"[capture] stopped: {self._frames} frames, lost {self._lost}"
@@ -155,7 +170,7 @@ class CaptureSession:
             if item is _DONE:
                 break
             frame, throttle = item
-            self._filter_throttle.percent = throttle   # throttle at capture time
+            self._filter_throttle.percent = throttle
             try:
                 result = noise_filter.process(frame)
             except Exception as exc:

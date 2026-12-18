@@ -7,7 +7,14 @@ here.
 # from .notch_filter import NotchNoiseFilter
 from .spectral_filter import SpectralNoiseFilter
 from .rnnoise_filter import RNNoiseFilter
+from .noise_repellent_filter import NoiseRepellentFilter
 from .gain_filter import GainFilter
 from .throttle_map import ThrottleState
 
-__all__ = ["SpectralNoiseFilter", "RNNoiseFilter", "GainFilter", "ThrottleState"]
+__all__ = [
+    "SpectralNoiseFilter",
+    "RNNoiseFilter",
+    "NoiseRepellentFilter",
+    "GainFilter",
+    "ThrottleState",
+]

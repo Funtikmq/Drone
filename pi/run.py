@@ -32,8 +32,11 @@ def run_with_capture(session: CaptureSession, comm=None) -> None:
 def main() -> None:
     print("1) Motor test")
     print("2) Motor test + capture, no filter (WAV saved on Pi)")
-    print("3) Motor test + capture + filter (WAV saved on Pi)")
-    print("4) Motor test + capture + filter + send to desktop (WAV saved on desktop)")
+    print("3) Motor test + capture + harmonic notches + Noise Repellent "
+          "(WAV saved on Pi)")
+    print("4) Motor test + capture + harmonic notches + Noise Repellent "
+          "+ send to desktop "
+          "(WAV saved on desktop)")
     choice = input("Select: ").strip()
 
     if choice == "1":
