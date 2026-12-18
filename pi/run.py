@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Entry point on the Pi. Starts the modules from a simple menu.
 
-Every capture test runs together with the motor test, and audio capture only
-starts after the connection to the drone is established.
+Every capture test runs together with the motor test. Audio capture starts
+only when the motors start (after the drone connection is established and,
+for option 4, the desktop has answered) and stops when the motors stop.
+Each motor run produces its own WAV.
 """
 from __future__ import annotations
 
@@ -10,19 +12,20 @@ from audio_capture import CaptureSession
 
 
 def run_with_capture(session: CaptureSession, comm=None) -> None:
-    """Motor test; `session` starts only once the drone is connected."""
     from motors import run_motor_test
 
     def on_connected() -> bool:
-        if comm is not None and not comm.handshake():
-            return False          # desktop unreachable: do not start
-        session.start()
-        return True
+        # Fail early, before any motor spins, if the desktop is unreachable.
+        return comm is None or comm.handshake()
 
     try:
-        run_motor_test(on_connected=on_connected)
+        run_motor_test(on_connected=on_connected,
+                       on_motors_start=session.start,
+                       on_motors_stop=session.stop)
     finally:
-        session.stop()            # no-op if it never started
+        session.stop()            # no-op if not recording (e.g. Ctrl+C mid-run)
+        if comm is not None:
+            comm.close()
 
 
 def main() -> None:
@@ -45,11 +48,7 @@ def main() -> None:
     elif choice == "4":
         from communication import UdpCommunication
         comm = UdpCommunication()
-        session = CaptureSession(use_filter=True, comm=comm, save_raw=False)
-        try:
-            run_with_capture(session, comm)
-        finally:
-            comm.close()          # also closed by session.stop(); closing twice is harmless
+        run_with_capture(CaptureSession(use_filter=True, comm=comm, save_raw=False), comm)
 
     else:
         print("Unknown option.")

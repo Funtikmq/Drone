@@ -66,6 +66,14 @@ class CaptureSession:
     # ---------- lifecycle ----------
 
     def start(self) -> None:
+        """Start a recording. Can be called again after stop(): one WAV per run."""
+        if self._reader is not None:
+            return
+        self._stop_event.clear()
+        self._backlog = queue.Queue()
+        self._raw_chunks = []
+        self._filtered_chunks = []
+        self._frames = self._lost = self._max_backlog = self._filter_errors = 0
         noise_filter = None
         if self._use_filter:
             from noise_filter import SpectralNoiseFilter   # needs noisereduce
@@ -80,7 +88,7 @@ class CaptureSession:
         print("[capture] started")
 
     def stop(self) -> None:
-        """Stop capturing, finish filtering, save WAV files, close comm."""
+        """Stop capturing, finish filtering, save WAV files (comm stays open)."""
         if self._reader is None:
             return
         self._capture.stop()
@@ -91,8 +99,6 @@ class CaptureSession:
             if left > 1:
                 print(f"[capture] finishing filter, {left} frames left ...")
             self._worker.join()
-        if self._comm is not None:
-            self._comm.close()
         self._reader = self._worker = None
         self._save_files()
         print(f"[capture] stopped: {self._frames} frames, lost {self._lost}"
