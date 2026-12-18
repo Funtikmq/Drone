@@ -4,7 +4,7 @@ Owner: colleague. Add new filters as separate files in this folder and
 export the one to use here.
 """
 
-from .passthrough import PassThroughFilter
-from .notch_filter import NotchNoiseFilter
+# from .notch_filter import NotchNoiseFilter
+from .spectral_filter import SpectralNoiseFilter
 
-__all__ = ["PassThroughFilter", "NotchNoiseFilter"]
+__all__ = ["SpectralNoiseFilter"]

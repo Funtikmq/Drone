@@ -13,9 +13,8 @@ from interfaces import Communication
 
 import config
 from interfaces import AudioCapture, Communication
-# from noise_filter import PassThroughFilter
-
-from noise_filter import NotchNoiseFilter
+from noise_filter import SpectralNoiseFilter
+# from noise_filter import NotchNoiseFilter
 from spectrum_plot import save_spectrogram_png
 
 def make_capture() -> AudioCapture:
@@ -33,7 +32,7 @@ def audio_pipeline(stop_event: threading.Event,
                    save_plot: bool = False) -> None:
     """capture -> filter (-> communication if given), until stop_event is set."""
     capture = MicCapture()
-    noise_filter = NotchNoiseFilter()
+    noise_filter = SpectralNoiseFilter()
     raw_chunks: list[np.ndarray] = []
     filtered_chunks: list[np.ndarray] = []
     sample_rate: int | None = None
@@ -69,7 +68,7 @@ def audio_pipeline(stop_event: threading.Event,
                     filtered,
                     sample_rate,
                     output_path,
-                    notch_frequency_hz=noise_filter.notch_freq,
+                    # notch_frequency_hz=noise_filter.notch_freq,
                 )
                 print(f"[audio] spectrogram saved to {saved_path}")
             else:

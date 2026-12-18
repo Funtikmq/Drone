@@ -9,8 +9,8 @@ AUDIO_DEVICE = "RDPSource"        # None = default input; see `python -m soundde
 SAMPLE_RATE = 44100
 CHANNELS = 1
 BLOCK_SIZE = 1024          # samples per frame (~21 ms at 48 kHz)
-NOTCH_FREQUENCY_HZ = 500.0  # Set to the measured dominant motor-noise frequency
-NOTCH_QUALITY_FACTOR = 30.0
+# NOTCH_FREQUENCY_HZ = 500.0  # Set to the measured dominant motor-noise frequency
+# NOTCH_QUALITY_FACTOR = 30.0
 
 # Simulated capture (no microphone): loops a WAV file in real time
 USE_SIMULATED_CAPTURE = False
