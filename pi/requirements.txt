@@ -13,6 +13,7 @@ matplotlib==3.11.2
 monotonic==1.6
 noisereduce==3.0.3
 numpy==2.5.5
+pyrnnoise==0.4.6
 packaging==26.4
 pillow==13.0.0
 pycparser==3.12
